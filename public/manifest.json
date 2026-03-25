@@ -1,0 +1,16 @@
+{
+  "name": "Capture",
+  "short_name": "Capture",
+  "description": "Event Photo & Video Platform",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FAFAFA",
+  "theme_color": "#4F46E5",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

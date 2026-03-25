@@ -1,0 +1,17 @@
+export const APP_NAME = 'Capture';
+
+export const EVENT_TYPES = [
+  { value: 'birthday', label: 'Birthday' },
+  { value: 'wedding', label: 'Wedding' },
+  { value: 'graduation', label: 'Graduation' },
+  { value: 'corporate', label: 'Corporate' },
+  { value: 'other', label: 'Other' },
+];
+
+export const MEDIA_TYPES = {
+  PHOTO: 'photo',
+  VIDEO: 'video',
+};
+
+export const MAX_PHOTO_SIZE = 15 * 1024 * 1024; // 15MB
+export const MAX_VIDEO_SIZE = 50 * 1024 * 1024; // 50MB
