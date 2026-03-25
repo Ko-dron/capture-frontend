@@ -377,9 +377,39 @@ export default function CameraPage() {
 
       {/* === PREVIEW OVERLAY === */}
       {showPreview && (
-        <div className="absolute inset-0 z-20 bg-black flex flex-col">
+        <div className="absolute inset-0 z-20 bg-black flex flex-col overflow-hidden">
+          {/* Upload Progress */}
+          {uploadState === 'uploading' && (
+            <div className="shrink-0 z-30">
+              <div className="h-1 bg-white/10">
+                <div
+                  className="h-full bg-accent transition-all duration-300 ease-out"
+                  style={{ width: `${uploadProgress}%` }}
+                />
+              </div>
+              <div className="text-center mt-4">
+                <p className="text-white text-sm font-medium">Uploading... {uploadProgress}%</p>
+              </div>
+            </div>
+          )}
+
+          {/* Upload Error */}
+          {uploadState === 'error' && (
+            <div className="shrink-0 mx-4 mt-4 z-30
+              bg-red-500/90 backdrop-blur-md rounded-xl px-4 py-3 flex items-center gap-2">
+              <AlertCircle size={16} className="text-white shrink-0" />
+              <p className="text-white text-sm">{uploadError}</p>
+              <button
+                onClick={() => setUploadState('idle')}
+                className="ml-auto text-white/70 hover:text-white"
+              >
+                <X size={16} />
+              </button>
+            </div>
+          )}
+
           {/* Preview Media */}
-          <div className="flex-1 flex items-center justify-center">
+          <div className="flex-1 min-h-0 flex items-center justify-center">
             {capturedType === 'photo' ? (
               <img
                 src={previewUrl}
@@ -397,38 +427,8 @@ export default function CameraPage() {
             )}
           </div>
 
-          {/* Upload Progress */}
-          {uploadState === 'uploading' && (
-            <div className="absolute top-0 left-0 right-0 z-30">
-              <div className="h-1 bg-white/10">
-                <div
-                  className="h-full bg-accent transition-all duration-300 ease-out"
-                  style={{ width: `${uploadProgress}%` }}
-                />
-              </div>
-              <div className="text-center mt-4">
-                <p className="text-white text-sm font-medium">Uploading... {uploadProgress}%</p>
-              </div>
-            </div>
-          )}
-
-          {/* Upload Error */}
-          {uploadState === 'error' && (
-            <div className="absolute top-4 left-4 right-4 z-30
-              bg-red-500/90 backdrop-blur-md rounded-xl px-4 py-3 flex items-center gap-2">
-              <AlertCircle size={16} className="text-white shrink-0" />
-              <p className="text-white text-sm">{uploadError}</p>
-              <button
-                onClick={() => setUploadState('idle')}
-                className="ml-auto text-white/70 hover:text-white"
-              >
-                <X size={16} />
-              </button>
-            </div>
-          )}
-
           {/* Action Buttons */}
-          <div className="px-6 pb-safe-bottom mb-8 flex items-center justify-center gap-4">
+          <div className="shrink-0 px-6 py-4 pb-safe-bottom flex items-center justify-center gap-4">
             <button
               onClick={() => { retake(); setUploadState('idle'); setUploadError(''); }}
               disabled={uploadState === 'uploading'}
