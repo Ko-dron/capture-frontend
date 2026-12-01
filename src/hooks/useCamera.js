@@ -2,7 +2,12 @@ import { useState, useRef, useCallback, useEffect } from 'react';
 
 const MAX_VIDEO_DURATION = 30; // seconds
 
-export default function useCamera() {
+export default function useCamera({ onCapture } = {}) {
+  // When onCapture is given, captures are handed straight to it instead of
+  // being held in state for a preview/retake step.
+  const onCaptureRef = useRef(onCapture);
+  useEffect(() => { onCaptureRef.current = onCapture; });
+
   const videoRef = useRef(null);
   const streamRef = useRef(null);
   const canvasRef = useRef(document.createElement('canvas'));
@@ -101,7 +106,9 @@ export default function useCamera() {
 
     canvas.toBlob(
       (blob) => {
-        if (blob) {
+        if (blob && onCaptureRef.current) {
+          onCaptureRef.current(blob, URL.createObjectURL(blob), 'photo');
+        } else if (blob) {
           setCapturedBlob(blob);
           setCapturedType('photo');
           setPreviewUrl(URL.createObjectURL(blob));
@@ -149,9 +156,12 @@ export default function useCamera() {
           audioStream.getTracks().forEach((t) => t.stop());
 
           const blob = new Blob(chunksRef.current, { type: mimeType.split(';')[0] });
-          setCapturedBlob(blob);
-          setCapturedType('video');
-          setPreviewUrl(URL.createObjectURL(blob));
+          if (onCaptureRef.current) onCaptureRef.current(blob, URL.createObjectURL(blob), 'video');
+          else {
+            setCapturedBlob(blob);
+            setCapturedType('video');
+            setPreviewUrl(URL.createObjectURL(blob));
+          }
           setIsRecording(false);
           setRecordingDuration(0);
           clearInterval(timerRef.current);
@@ -191,9 +201,12 @@ export default function useCamera() {
 
         recorder.onstop = () => {
           const blob = new Blob(chunksRef.current, { type: mimeType });
-          setCapturedBlob(blob);
-          setCapturedType('video');
-          setPreviewUrl(URL.createObjectURL(blob));
+          if (onCaptureRef.current) onCaptureRef.current(blob, URL.createObjectURL(blob), 'video');
+          else {
+            setCapturedBlob(blob);
+            setCapturedType('video');
+            setPreviewUrl(URL.createObjectURL(blob));
+          }
           setIsRecording(false);
           setRecordingDuration(0);
           clearInterval(timerRef.current);
