@@ -27,7 +27,8 @@ With `VITE_MOCK=1`, sign in with any username and password. Guest flow: `/e/demo
 | `/events/:id/settings` | Approval, disposable mode, shot limit, reveal time |
 | `/events/:id/print` | Printable table card |
 | `/e/:token`, `/camera`, `/mine` | Guest join, camera, "My photos" |
-| `/share/:token`, `/find-me` | Shared gallery and selfie search |
+| `/share/:token`, `/find-me` | Shared gallery and selfie search (asks for consent first) |
+| `/p/:token` | Upload-only page for a hired photographer |
 
 `/upload/:token` (old QR codes) redirects to `/e/:token`.
 

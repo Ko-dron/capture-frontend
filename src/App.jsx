@@ -23,6 +23,7 @@ const GuestCamera = lazy(() => import('./pages/guest/GuestCamera'));
 const GuestMine = lazy(() => import('./pages/guest/GuestMine'));
 const ShareView = lazy(() => import('./pages/share/ShareView'));
 const FindMe = lazy(() => import('./pages/share/FindMe'));
+const PhotographerUpload = lazy(() => import('./pages/photographer/PhotographerUpload'));
 
 // Old QR codes point at /upload/:token; keep them working.
 function LegacyUpload() {
@@ -63,6 +64,8 @@ export default function App() {
 
                 <Route path="/share/:token" element={<ShareView />} />
                 <Route path="/share/:token/find-me" element={<FindMe />} />
+
+                <Route path="/p/:token" element={<PhotographerUpload />} />
 
                 <Route path="*" element={<NotFound />} />
               </Routes>

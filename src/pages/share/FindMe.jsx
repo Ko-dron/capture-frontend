@@ -23,6 +23,7 @@ export default function FindMe() {
   const [result, setResult] = useState(null);
   const [err, setErr] = useState('');
   const [open, setOpen] = useState(-1);
+  const [consent, setConsent] = useState(false);
 
   const onPick = async (file) => {
     if (!file) return;
@@ -33,8 +34,10 @@ export default function FindMe() {
       setResult(r);
       setStep('results');
     } catch (e) {
-      if (e?.response?.status === 501) setStep('unavailable');
-      else { setErr(apiError(e)); setStep('error'); }
+      const status = e?.response?.status;
+      setErr(apiError(e));
+      // 501: no face service at all. 403: host turned it off. Neither is worth retrying.
+      setStep(status === 501 || status === 403 ? 'unavailable' : 'error');
     }
   };
 
@@ -61,7 +64,11 @@ export default function FindMe() {
               <ShieldCheck size={18} className="shrink-0 mt-0.5" aria-hidden="true" />
               <span>Your selfie is used for this search only and deleted straight after. Faces are matched on Ora’s own server, never sent to an AI service.</span>
             </div>
-            <button className="btn-primary btn-lg w-full mt-auto mb-4" onClick={() => input.current?.click()}><Camera size={20} /> Take a selfie</button>
+            <label className="flex items-start gap-3 cursor-pointer text-sm leading-relaxed">
+              <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 w-5 h-5 shrink-0 accent-teal" />
+              <span>I agree to Ora using this selfie once to find me in these photos. It isn’t stored.</span>
+            </label>
+            <button className="btn-primary btn-lg w-full mt-auto mb-4" disabled={!consent} onClick={() => input.current?.click()}><Camera size={20} /> Take a selfie</button>
           </motion.div>
         )}
         {step === 'searching' && (
@@ -112,8 +119,9 @@ export default function FindMe() {
         )}
         {(step === 'unavailable' || step === 'error') && (
           <motion.div key="na" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex-1 flex flex-col gap-4 justify-center text-center items-center">
-            <h1 className="text-3xl font-bold">{step === 'unavailable' ? 'Coming soon' : 'That didn’t work'}</h1>
-            <p className="text-ink-2">{step === 'unavailable' ? 'Face search isn’t switched on for this event yet. Your selfie was not kept.' : err}</p>
+            <h1 className="text-3xl font-bold">{step === 'unavailable' ? 'Not available here' : 'That didn’t work'}</h1>
+            <p className="text-ink-2">{err} Your selfie was not kept.</p>
+            {step === 'error' && <button className="btn-primary" onClick={() => { setStep('intro'); setErr(''); }}>Try again</button>}
             <Link to=".." relative="path" className="btn-ghost">Back to all photos</Link>
           </motion.div>
         )}

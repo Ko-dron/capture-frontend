@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { AnimatePresence, LayoutGroup, motion } from 'framer-motion';
-import { Check, Download, EyeOff, Images, Trash2, X } from 'lucide-react';
+import { Check, Download, EyeOff, Images, Sparkles, Trash2, Undo2, X } from 'lucide-react';
 import UploadPhotos from '../../components/host/UploadPhotos';
 import Thumb from '../../components/media/Thumb';
 import Lightbox from '../../components/media/Lightbox';
@@ -20,6 +20,9 @@ const TABS = [
 const SOURCES = [['', 'All sources'], ['guest', 'Guests'], ['photographer', 'Photographer'], ['host', 'Host']];
 const PER_PAGE = 40;
 
+const FLAG_LABELS = { blurry: 'Blurry', too_dark: 'Too dark', too_bright: 'Too bright', obstructed: 'Blocked', accidental: 'Accidental', unsafe: 'Check this' };
+const flagText = (m) => (m.ai?.flags || []).map((f) => FLAG_LABELS[f] || f).join(', ');
+
 const who = (m) => m.guest?.name || (m.source === 'photographer' ? (m.photographer_name || 'Photographer') : 'You');
 
 export default function EventPhotos() {
@@ -28,6 +31,7 @@ export default function EventPhotos() {
   const [tab, setTab] = useState(event.stats.pending > 0 ? 'pending' : 'approved');
   const [source, setSource] = useState('');
   const [guestId, setGuestId] = useState('');
+  const [flagged, setFlagged] = useState(false);
   const [guests, setGuests] = useState([]);
   const [items, setItems] = useState(null);
   const [page, setPage] = useState({ page: 1, total_pages: 1, total: 0 });
@@ -42,6 +46,7 @@ export default function EventPhotos() {
     const params = { status: tab, page: p, per_page: PER_PAGE };
     if (source) params.source = source;
     if (guestId) params.guest_id = guestId;
+    if (flagged) params.flagged = true;
     try {
       const r = await mediaApi.list(event.id, params);
       setItems((prev) => (p === 1 ? r.media : [...(prev || []), ...r.media]));
@@ -50,7 +55,7 @@ export default function EventPhotos() {
       error(apiError(e));
       setItems([]);
     }
-  }, [event.id, tab, source, guestId, error]);
+  }, [event.id, tab, source, guestId, flagged, error]);
 
   useEffect(() => { setItems(null); setSelected(new Set()); load(1); }, [load]);
 
@@ -65,7 +70,7 @@ export default function EventPhotos() {
       await mediaApi.bulk(event.id, ids, action);
       setItems((list) => list.filter((m) => !ids.includes(m.id)));
       setSelected(new Set());
-      const verb = { approve: 'approved', hide: 'hidden', delete: 'deleted' }[action];
+      const verb = { approve: 'approved', hide: 'hidden', delete: 'deleted', pending: 'moved back to review' }[action];
       success(`${plural(ids.length, 'item')} ${verb}`);
       refresh();
     } catch (e) {
@@ -119,6 +124,12 @@ export default function EventPhotos() {
           <button key={l} onClick={() => setSource(v)} aria-pressed={source === v}
             className={`h-9 px-3.5 rounded-full text-[13px] border transition active:scale-[.97] ${source === v ? 'bg-ink border-ink text-white font-semibold' : 'bg-white border-edge text-ink font-medium hover:bg-peach/60'}`}>{l}</button>
         ))}
+        {event.settings.ai_assist !== false && (
+          <button onClick={() => setFlagged((f) => !f)} aria-pressed={flagged}
+            className={`h-9 px-3.5 rounded-full text-[13px] border inline-flex items-center gap-1.5 transition active:scale-[.97] ${flagged ? 'bg-coral-soft border-coral-soft text-coral-ink font-semibold' : 'bg-white border-edge text-ink font-medium hover:bg-peach/60'}`}>
+            <Sparkles size={14} aria-hidden="true" /> Flagged by AI
+          </button>
+        )}
         {guests.length > 0 && (
           <>
             <span className="w-px h-6 bg-line mx-1" aria-hidden="true" />
@@ -144,6 +155,7 @@ export default function EventPhotos() {
             <span className="text-sm font-semibold">{selected.size} selected</span>
             <div className="flex flex-wrap gap-2">
               {tab !== 'approved' && <button disabled={busy} onClick={() => act(ids, 'approve')} className="btn btn-sm h-10 bg-white text-teal-dark"><Check size={16} /> Approve</button>}
+              {tab !== 'pending' && <button disabled={busy} onClick={() => act(ids, 'pending')} className="btn btn-sm h-10 border border-white/40 text-white"><Undo2 size={16} /> To review</button>}
               {tab !== 'hidden' && <button disabled={busy} onClick={() => act(ids, 'hide')} className="btn btn-sm h-10 border border-white/40 text-white"><EyeOff size={16} /> Hide</button>}
               <button disabled={zipping} onClick={() => zip(ids)} className="btn btn-sm h-10 border border-white/40 text-white"><Download size={16} /> Download</button>
               <button disabled={busy} onClick={() => act(ids, 'delete')} className="btn btn-sm h-10 border border-white/40 text-white" aria-label="Delete selected"><Trash2 size={16} /></button>
@@ -187,6 +199,11 @@ export default function EventPhotos() {
                         className={`absolute top-2 left-2 w-7 h-7 rounded-full flex items-center justify-center transition ${on ? 'bg-teal text-white' : 'border-2 border-white bg-black/20 text-transparent opacity-100 sm:opacity-0 group-hover:opacity-100 focus-visible:opacity-100'}`}>
                         <Check size={15} strokeWidth={3} />
                       </button>
+                      {m.ai?.flags?.length > 0 && (
+                        <span title={flagText(m)} className="absolute top-2 right-2 inline-flex items-center gap-1 max-w-[70%] px-2 py-0.5 rounded-full bg-coral-soft text-coral-ink text-[11px] font-semibold">
+                          <Sparkles size={11} aria-hidden="true" /><span className="truncate">{flagText(m)}</span>
+                        </span>
+                      )}
                       {!selecting && tab === 'pending' && (
                         <div className="absolute bottom-2 left-2 right-2 flex gap-1.5 opacity-100 sm:opacity-0 group-hover:opacity-100 transition-opacity">
                           <button onClick={() => act([m.id], 'approve')} className="flex-1 h-9 rounded-full bg-white/95 text-teal-dark text-[13px] font-semibold flex items-center justify-center gap-1 active:scale-95 transition"><Check size={14} /> Approve</button>

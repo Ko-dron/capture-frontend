@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, Navigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Camera, ChevronLeft, Images, WifiOff } from 'lucide-react';
 import useGuest from '../../hooks/useGuest';
 import RollPicker from '../../components/guest/RollPicker';
 import Thumb from '../../components/media/Thumb';
 import { guest } from '../../services/ora';
+import { clearGuest } from '../../services/guestSession';
 import { formatDate, formatTime } from '../../utils/format';
 import { ease } from '../../lib/motion';
 
@@ -15,6 +16,7 @@ export default function GuestMine() {
   const [ev, setEv] = useState(null);
   const [mine, setMine] = useState(null);
   const roll = useRef(null);
+  const navigate = useNavigate();
 
   const load = useCallback(() => {
     if (!session) return;
@@ -61,7 +63,13 @@ export default function GuestMine() {
           <span className="text-[13px] text-ink-3">Weak signal? Keep shooting. They’re saved on your phone and send when you’re back online.</span>
         </motion.div>
       )}
-      {status.error && status.error !== 'retry' && (
+      {status.error === 'rejoin' && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 text-sm font-medium text-coral-ink bg-coral-soft rounded-xl px-4 py-3">
+          Please join the event again. Your unsent photos are kept.
+          <button className="btn-ghost btn-sm" onClick={() => { clearGuest(eventToken); navigate(`/e/${eventToken}`); }}>Join again</button>
+        </div>
+      )}
+      {status.error && status.error !== 'retry' && status.error !== 'rejoin' && (
         <p role="alert" className="text-sm font-medium text-coral-ink bg-coral-soft rounded-xl px-4 py-3">
           {status.error === 'shot_limit' ? 'You’ve used all your shots for this event.' : status.error}
         </p>

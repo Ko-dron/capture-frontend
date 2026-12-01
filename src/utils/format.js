@@ -32,8 +32,31 @@ export function daysUntil(iso) {
   return Math.ceil((new Date(iso).getTime() - Date.now()) / 86400000);
 }
 
+const PLAN_LIMITS = {
+  events: 'You’ve reached the number of events on your plan.',
+  media: 'This event has reached the photo limit on your plan.',
+  photographer_link: 'Photographer links aren’t included in your plan.',
+  face_search: 'Find my photos isn’t included in your plan.',
+  share_link_hours: 'Your plan doesn’t allow links that last this long. Pick a shorter time.',
+};
+
+const CODES = {
+  consent_required: 'Please tick the box to agree before searching.',
+  face_search_not_available: 'Find my photos isn’t available yet.',
+  face_search_off: 'The host has turned off Find my photos for this event.',
+  no_face_found: 'We couldn’t see a face in that selfie. Try again facing the camera in good light.',
+  face_service_unavailable: 'Face search is busy right now. Try again in a minute.',
+  event_ended: 'This event has ended, so new photos can’t be added.',
+  invalid_guest_token: 'Please join the event again.',
+  guest_token_required: 'Please join the event again.',
+  shot_limit: 'You’ve used all your shots for this event.',
+};
+
 export function apiError(err, fallback = 'Something went wrong. Please try again.') {
   const d = err?.response?.data?.detail;
+  if (typeof d === 'string' && d.startsWith('plan_limit:')) return PLAN_LIMITS[d.slice(11)] || 'That’s beyond what your plan includes.';
+  if (typeof d === 'string' && CODES[d]) return CODES[d];
+  if (err?.response?.status === 429) return 'Lots happening at once. Wait a few seconds and try again.';
   if (typeof d === 'string') return d;
   if (Array.isArray(d) && d[0]?.msg) return d[0].msg.replace(/^Value error, /, '');
   if (!err?.response) return 'Can’t reach Ora right now. Check your connection.';

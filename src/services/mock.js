@@ -32,7 +32,7 @@ function seed() {
     const ev = {
       id: uid(), name: d.name, event_type: d.event_type, event_token: `demo${ei}${Math.random().toString(36).slice(2, 8)}`,
       starts_at: d.starts_at, ends_at: null, status: d.status, created_at: iso(now - (20 - ei) * 864e5),
-      settings: { require_approval: true, disposable_mode: !!d.disposable, shot_limit: d.disposable ? 24 : null, reveal_at: d.disposable ? iso(now + 13 * 864e5) : null },
+      photographer_token: null, settings: { require_approval: true, ai_assist: true, face_search: ei === 0, disposable_mode: !!d.disposable, shot_limit: d.disposable ? 24 : null, reveal_at: d.disposable ? iso(now + 13 * 864e5) : null },
     };
     db.events.push(ev);
     const guests = names.slice(0, d.n ? 8 : 0).map((name) => ({ id: uid(), event_id: ev.id, name }));
@@ -48,6 +48,7 @@ function seed() {
         photographer_name: source === 'photographer' ? 'Selorm' : null,
         width: 900, height: 1200, duration: i % 13 === 4 ? 12 : null,
         uploaded_at: iso(now - i * 7 * 60e3 - ei * 864e5),
+        ai: { checked: true, quality_score: i % 6 === 2 ? 0.3 : 0.85, flags: i % 6 === 2 ? ['blurry'] : i % 9 === 7 ? ['too_dark'] : [], tags: [], caption: null },
       });
     }
   });
@@ -121,13 +122,14 @@ const routes = [
     if (p.source) list = list.filter((m) => m.source === p.source);
     if (p.guest_id) list = list.filter((m) => m.guest?.id === p.guest_id);
     if (p.media_type) list = list.filter((m) => m.media_type === p.media_type);
+    if (p.flagged) list = list.filter((m) => m.ai?.flags?.length);
     const per = Number(p.per_page || 40); const page = Number(p.page || 1);
     return { media: list.slice((page - 1) * per, page * per).map(mediaOut), total: list.length, page, per_page: per, total_pages: Math.max(1, Math.ceil(list.length / per)) };
   }],
   ['post', /^\/events\/([^/]+)\/media\/bulk$/, (c, _match, body) => {
     let n = 0;
     if (body.action === 'delete') { const before = db.media.length; db.media = db.media.filter((m) => !body.ids.includes(m.id)); n = before - db.media.length; }
-    else db.media.forEach((m) => { if (body.ids.includes(m.id)) { m.status = body.action === 'approve' ? 'approved' : 'hidden'; n++; } });
+    else db.media.forEach((m) => { if (body.ids.includes(m.id)) { m.status = { approve: 'approved', hide: 'hidden', pending: 'pending' }[body.action]; n++; } });
     return { updated: n };
   }],
   ['post', /^\/events\/([^/]+)\/media\/upload$/, async (c, [id]) => {
@@ -142,6 +144,24 @@ const routes = [
     const ev = findEvent(id, c);
     const approved = db.media.filter((m) => m.event_id === id && m.status === 'approved' && m.media_type === 'photo');
     return { event_name: ev.name, upload_url: `${location.origin}/e/${ev.event_token}`, total_approved: approved.length, media: approved.slice(0, 30).map(mediaOut) };
+  }],
+  ['post', /^\/events\/([^/]+)\/close$/, (c, [id]) => { const ev = findEvent(id, c); ev.status = 'ended'; return eventOut(ev); }],
+  ['post', /^\/events\/([^/]+)\/rotate-token$/, (c, [id]) => { const ev = findEvent(id, c); ev.event_token = Math.random().toString(36).slice(2, 10); return eventOut(ev); }],
+  ['get', /^\/events\/([^/]+)\/photographer-link$/, (c, [id]) => { const t = findEvent(id, c).photographer_token; return { token: t, url: t ? `${location.origin}/p/${t}` : null }; }],
+  ['post', /^\/events\/([^/]+)\/photographer-link$/, (c, [id]) => { const ev = findEvent(id, c); ev.photographer_token = `ph${Math.random().toString(36).slice(2, 10)}`; return { token: ev.photographer_token, url: `${location.origin}/p/${ev.photographer_token}` }; }],
+  ['delete', /^\/events\/([^/]+)\/photographer-link$/, (c, [id]) => { findEvent(id, c).photographer_token = null; return null; }],
+  ['get', /^\/photographer\/([^/]+)$/, (c, [tok]) => {
+    const ev = db.events.find((e) => e.photographer_token === tok) || (tok === 'demo' ? db.events[0] : null);
+    if (!ev) throw new MockError(404, 'Not found', c);
+    return { event_name: ev.name, host_name: 'Ama', status: ev.status };
+  }],
+  ['post', /^\/photographer\/([^/]+)\/upload$/, async (c, [tok]) => {
+    const ev = db.events.find((e) => e.photographer_token === tok) || db.events[0];
+    const fd = fileFrom(c); const file = fd.get('file');
+    const url = await toDataUrl(file);
+    const m = { id: uid(), event_id: ev.id, media_type: file.type.startsWith('video') ? 'video' : 'photo', url, thumbnail_url: url, status: 'approved', source: 'photographer', guest: null, photographer_name: fd.get('photographer_name') || 'Photographer', width: null, height: null, duration: null, uploaded_at: iso(Date.now()), ai: { checked: false, flags: [], tags: [] } };
+    db.media.unshift(m);
+    return mediaOut(m);
   }],
   ['get', /^\/events\/([^/]+)\/share$/, (c, [id]) => db.links.filter((l) => l.event_id === id)],
   ['post', /^\/events\/([^/]+)\/share$/, (c, [id], body) => {
@@ -193,6 +213,7 @@ const routes = [
   }],
   ['post', /^\/share\/([^/]+)\/screenshot-detected$/, () => null],
   ['post', /^\/share\/([^/]+)\/find-me$/, (c, [tok]) => {
+    if (fileFrom(c)?.get('consent') !== 'true') throw new MockError(422, 'consent_required', c);
     const l = db.links.find((x) => x.token === tok);
     const list = db.media.filter((m) => m.event_id === l?.event_id && m.status === 'approved' && m.media_type === 'photo');
     const picked = list.filter((_, i) => i % 4 === 1);

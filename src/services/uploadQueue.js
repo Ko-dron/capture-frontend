@@ -2,6 +2,7 @@
 // first, then sent with a client_id so a retry never creates a duplicate.
 // If the page closes or the signal drops, the queue resumes on next visit.
 import { guest } from './ora';
+import { apiError } from '../utils/format';
 
 const DB = 'ora-uploads';
 const STORE = 'queue';
@@ -75,8 +76,9 @@ export function createQueue(eventToken, getGuestToken) {
         } catch (e) {
           const status = e?.response?.status;
           if (status === 409) { await del(item.client_id); emit({ error: 'shot_limit', shotsLeft: 0 }); }
+          else if (status === 401) { emit({ error: 'rejoin', sending: false }); break; } // keep the shots; they send after rejoining
           else if (status && status >= 400 && status < 500 && status !== 408 && status !== 429) {
-            await del(item.client_id); emit({ error: e.response.data?.detail || 'That file couldn’t be uploaded.' });
+            await del(item.client_id); emit({ error: apiError(e, 'That file couldn’t be uploaded.') });
           } else {
             emit({ error: 'retry', sending: false });
             break; // network trouble: keep it queued and try again later

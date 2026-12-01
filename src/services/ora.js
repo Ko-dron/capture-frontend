@@ -17,6 +17,25 @@ export const events = {
   activity: (id, limit = 8) => data(api.get(`/events/${id}/activity`, { params: { limit } })),
   guests: (id) => data(api.get(`/events/${id}/guests`)),
   wall: (id, since) => data(api.get(`/events/${id}/wall`, { params: since ? { since } : {} })),
+  close: (id) => data(api.post(`/events/${id}/close`)),
+  rotateToken: (id) => data(api.post(`/events/${id}/rotate-token`)),
+  photographerLink: (id) => data(api.get(`/events/${id}/photographer-link`)),
+  createPhotographerLink: (id) => data(api.post(`/events/${id}/photographer-link`)),
+  revokePhotographerLink: (id) => api.delete(`/events/${id}/photographer-link`),
+};
+
+export const photographer = {
+  event: (token) => data(api.get(`/photographer/${token}`)),
+  upload: (token, file, { name, clientId, onProgress } = {}) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    if (name) fd.append('photographer_name', name);
+    if (clientId) fd.append('client_id', clientId);
+    return data(api.post(`/photographer/${token}/upload`, fd, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      onUploadProgress: (e) => onProgress?.(e.total ? e.loaded / e.total : 0),
+    }));
+  },
 };
 
 export const media = {
@@ -62,6 +81,7 @@ export const guest = {
       onUploadProgress: (e) => onProgress?.(e.total ? e.loaded / e.total : 0),
     }));
   },
+  rename: (eventToken, guestToken, name) => data(api.patch(`/guest/${eventToken}/me`, { name }, { headers: guestHeaders(guestToken) })),
   mine: (eventToken, guestToken) => data(api.get(`/guest/${eventToken}/mine`, { headers: guestHeaders(guestToken) })),
 };
 
@@ -74,6 +94,7 @@ export const share = {
   findMe: (token, selfie) => {
     const fd = new FormData();
     fd.append('selfie', selfie);
+    fd.append('consent', 'true');
     return data(api.post(`/share/${token}/find-me`, fd, { headers: { 'Content-Type': 'multipart/form-data' } }));
   },
 };

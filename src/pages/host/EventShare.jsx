@@ -3,6 +3,7 @@ import { useOutletContext } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Copy, Eye, Link2, Plus, Trash2 } from 'lucide-react';
 import EmptyState from '../../components/ui/EmptyState';
+import PhotographerLink from '../../components/host/PhotographerLink';
 import Spinner from '../../components/ui/Spinner';
 import { CountdownPill, PrivacyPill } from '../../components/ui/Pills';
 import useCountdown from '../../hooks/useCountdown';
@@ -109,6 +110,8 @@ export default function EventShare() {
           <AnimatePresence initial={false}>{links.map((l) => <LinkRow key={l.id} link={l} onRevoke={revoke} />)}</AnimatePresence>
         </ul>
       )}
+
+      <PhotographerLink eventId={event.id} />
     </div>
   );
 }

@@ -41,6 +41,8 @@ export default function EventSettings() {
         name: form.name.trim(), event_type: form.event_type,
         settings: {
           require_approval: form.require_approval,
+          ai_assist: form.ai_assist ?? true,
+          face_search: !!form.face_search,
           disposable_mode: form.disposable_mode,
           shot_limit: form.disposable_mode ? Number(form.shot_limit) || null : null,
           reveal_at: form.disposable_mode && form.reveal_at ? new Date(form.reveal_at).toISOString() : null,
@@ -49,6 +51,16 @@ export default function EventSettings() {
       setEvent(updated);
       success('Settings saved');
     } catch (err) { error(apiError(err)); } finally { setBusy(false); }
+  };
+
+  const closeNow = async () => {
+    if (!window.confirm('End the event now? Guests won’t be able to add photos, and face search data is deleted.')) return;
+    try { setEvent(await events.close(event.id)); success('Event ended'); } catch (err) { error(apiError(err)); }
+  };
+
+  const rotate = async () => {
+    if (!window.confirm('Make a new guest link and QR code? The old QR code will stop working, so reprint any table cards.')) return;
+    try { setEvent(await events.rotateToken(event.id)); success('New guest link ready'); } catch (err) { error(apiError(err)); }
   };
 
   const remove = async () => {
@@ -75,6 +87,10 @@ export default function EventSettings() {
           hint="New guest uploads wait in your review queue before they reach shared links or the live wall." />
         <Toggle checked={form.disposable_mode} onChange={set('disposable_mode')} label="Disposable camera mode"
           hint="Guests get a limited number of shots and can’t see them until they develop." />
+        <Toggle checked={form.ai_assist ?? true} onChange={set('ai_assist')} label="AI helper"
+          hint="Flags blurry, dark or accidental shots in the review queue and adds search tags. Photos are checked, never used for training." />
+        <Toggle checked={!!form.face_search} onChange={set('face_search')} label="Find my photos"
+          hint="Lets people with a share link find photos of themselves with a selfie. Face data is deleted when the event closes." />
         {form.disposable_mode && (
           <div className="grid sm:grid-cols-2 gap-4 py-4">
             <Field label="Shots per guest" type="number" min={1} max={200} value={form.shot_limit ?? 24} onChange={(e) => set('shot_limit')(e.target.value)} />
@@ -83,10 +99,24 @@ export default function EventSettings() {
         )}
       </section>
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <button type="submit" className="btn-teal" disabled={busy || !form.name.trim()}>{busy ? <Spinner size={18} /> : 'Save changes'}</button>
-        <button type="button" onClick={remove} className="text-sm font-semibold text-coral-ink hover:underline">Delete event</button>
-      </div>
+      <button type="submit" className="btn-teal self-start" disabled={busy || !form.name.trim()}>{busy ? <Spinner size={18} /> : 'Save changes'}</button>
+
+      <section className="card px-6 py-2">
+        <div className="flex flex-wrap items-center justify-between gap-4 py-4 border-b border-line">
+          <span className="flex flex-col gap-0.5"><span className="font-semibold">New guest link</span><span className="text-sm text-ink-3">If the QR code got out beyond your guests. The old one stops working.</span></span>
+          <button type="button" className="btn-ghost btn-sm" onClick={rotate}>Make new link</button>
+        </div>
+        {event.status !== 'ended' && (
+          <div className="flex flex-wrap items-center justify-between gap-4 py-4 border-b border-line">
+            <span className="flex flex-col gap-0.5"><span className="font-semibold">End the event</span><span className="text-sm text-ink-3">Stops new uploads. Your photos and share links stay.</span></span>
+            <button type="button" className="btn-ghost btn-sm" onClick={closeNow}>End now</button>
+          </div>
+        )}
+        <div className="flex flex-wrap items-center justify-between gap-4 py-4">
+          <span className="flex flex-col gap-0.5"><span className="font-semibold text-coral-ink">Delete event</span><span className="text-sm text-ink-3">Removes the event and every photo in it. This can’t be undone.</span></span>
+          <button type="button" onClick={remove} className="btn btn-sm bg-coral-soft text-coral-ink hover:bg-[#ffd2c4]">Delete</button>
+        </div>
+      </section>
     </form>
   );
 }
