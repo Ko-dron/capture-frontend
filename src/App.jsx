@@ -1,101 +1,78 @@
 import { lazy, Suspense } from 'react';
-import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
-import { AnimatePresence, motion } from 'framer-motion';
+import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-dom';
+import { MotionConfig } from 'framer-motion';
 import { AuthProvider } from './context/AuthContext';
-import { ThemeProvider } from './context/ThemeContext';
 import { ToastProvider } from './context/ToastContext';
-import Navbar from './components/layout/Navbar';
-import LoadingBar from './components/layout/LoadingBar';
 import ProtectedRoute from './components/layout/ProtectedRoute';
-import Login from './pages/Login';
-import Register from './pages/Register';
+import { PageSpinner } from './components/ui/Spinner';
+import Login from './pages/auth/Login';
+import Register from './pages/auth/Register';
 import NotFound from './pages/NotFound';
 
-// Lazy-loaded heavy pages
-const Dashboard = lazy(() => import('./pages/Dashboard'));
-const CameraPage = lazy(() => import('./pages/CameraPage'));
-const GalleryPage = lazy(() => import('./pages/GalleryPage'));
-const ShareViewPage = lazy(() => import('./pages/ShareViewPage'));
+const Events = lazy(() => import('./pages/host/Events'));
+const EventLayout = lazy(() => import('./components/layout/EventLayout'));
+const EventOverview = lazy(() => import('./pages/host/EventOverview'));
+const EventPhotos = lazy(() => import('./pages/host/EventPhotos'));
+const EventWall = lazy(() => import('./pages/host/EventWall'));
+const EventShare = lazy(() => import('./pages/host/EventShare'));
+const EventSettings = lazy(() => import('./pages/host/EventSettings'));
+const WallPresent = lazy(() => import('./pages/host/WallPresent'));
+const TableCard = lazy(() => import('./pages/host/TableCard'));
+const GuestJoin = lazy(() => import('./pages/guest/GuestJoin'));
+const GuestCamera = lazy(() => import('./pages/guest/GuestCamera'));
+const GuestMine = lazy(() => import('./pages/guest/GuestMine'));
+const ShareView = lazy(() => import('./pages/share/ShareView'));
+const FindMe = lazy(() => import('./pages/share/FindMe'));
+const PhotographerUpload = lazy(() => import('./pages/photographer/PhotographerUpload'));
 
-const pageVariants = {
-  initial: { opacity: 0, y: 8 },
-  animate: { opacity: 1, y: 0 },
-  exit: { opacity: 0, y: -8 },
-};
-
-const pageTransition = { duration: 0.2, ease: 'easeOut' };
-
-function PageWrapper({ children }) {
-  return (
-    <motion.div
-      variants={pageVariants}
-      initial="initial"
-      animate="animate"
-      exit="exit"
-      transition={pageTransition}
-    >
-      {children}
-    </motion.div>
-  );
+// Old QR codes point at /upload/:token; keep them working.
+function LegacyUpload() {
+  const { eventToken } = useParams();
+  return <Navigate to={`/e/${eventToken}`} replace />;
 }
 
-function LazyFallback() {
-  return (
-    <div className="min-h-screen flex items-center justify-center">
-      <div className="w-8 h-8 border-2 border-accent/20 border-t-accent rounded-full animate-spin" />
-    </div>
-  );
-}
+const host = (el) => <ProtectedRoute>{el}</ProtectedRoute>;
 
-function AnimatedRoutes() {
-  const location = useLocation();
-
+export default function App() {
   return (
-    <Suspense fallback={<LazyFallback />}>
-    <AnimatePresence mode="wait">
-      <Routes location={location} key={location.pathname}>
-        <Route path="/" element={<PageWrapper><Login /></PageWrapper>} />
-        <Route path="/login" element={<PageWrapper><Login /></PageWrapper>} />
-        <Route path="/register" element={<PageWrapper><Register /></PageWrapper>} />
-        <Route
-          path="/dashboard"
-          element={
-            <ProtectedRoute>
-              <PageWrapper><Dashboard /></PageWrapper>
-            </ProtectedRoute>
-          }
-        />
-        <Route path="/upload/:eventToken" element={<CameraPage />} />
-        <Route
-          path="/gallery"
-          element={
-            <ProtectedRoute>
-              <PageWrapper><GalleryPage /></PageWrapper>
-            </ProtectedRoute>
-          }
-        />
-        <Route path="/share/:token" element={<PageWrapper><ShareViewPage /></PageWrapper>} />
-        <Route path="*" element={<PageWrapper><NotFound /></PageWrapper>} />
-      </Routes>
-    </AnimatePresence>
-    </Suspense>
-  );
-}
-
-function App() {
-  return (
-    <ThemeProvider>
-      <Router>
+    <MotionConfig reducedMotion="user">
+      <BrowserRouter>
         <AuthProvider>
           <ToastProvider>
-            <LoadingBar />
-            <Navbar />
-            <AnimatedRoutes />
+            <Suspense fallback={<PageSpinner />}>
+              <Routes>
+                <Route path="/" element={<Navigate to="/events" replace />} />
+                <Route path="/login" element={<Login />} />
+                <Route path="/register" element={<Register />} />
+
+                <Route path="/events" element={host(<Events />)} />
+                <Route path="/events/:eventId" element={host(<EventLayout />)}>
+                  <Route index element={<EventOverview />} />
+                  <Route path="photos" element={<EventPhotos />} />
+                  <Route path="wall" element={<EventWall />} />
+                  <Route path="share" element={<EventShare />} />
+                  <Route path="settings" element={<EventSettings />} />
+                </Route>
+                <Route path="/events/:eventId/wall/present" element={host(<WallPresent />)} />
+                <Route path="/events/:eventId/print" element={host(<TableCard />)} />
+                <Route path="/dashboard" element={<Navigate to="/events" replace />} />
+
+                <Route path="/e/:eventToken" element={<GuestJoin />} />
+                <Route path="/e/:eventToken/camera" element={<GuestCamera />} />
+                <Route path="/e/:eventToken/mine" element={<GuestMine />} />
+                <Route path="/upload/:eventToken" element={<LegacyUpload />} />
+
+                <Route path="/share/:token" element={<ShareView />} />
+                <Route path="/share/:token/find-me" element={<FindMe />} />
+
+                <Route path="/p/:token" element={<PhotographerUpload />} />
+
+                <Route path="*" element={<NotFound />} />
+              </Routes>
+            </Suspense>
           </ToastProvider>
         </AuthProvider>
-      </Router>
-    </ThemeProvider>
+      </BrowserRouter>
+    </MotionConfig>
   );
 }
-
-export default App;

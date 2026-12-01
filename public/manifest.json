@@ -1,16 +1,10 @@
 {
-  "name": "Capture",
-  "short_name": "Capture",
-  "description": "Event Photo & Video Platform",
+  "name": "Ora",
+  "short_name": "Ora",
+  "description": "Private event photos",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#FAFAFA",
-  "theme_color": "#4F46E5",
-  "icons": [
-    {
-      "src": "/favicon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml"
-    }
-  ]
+  "background_color": "#FFF5EE",
+  "theme_color": "#FFF5EE",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
 }

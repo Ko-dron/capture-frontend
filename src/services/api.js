@@ -1,6 +1,7 @@
 import axios from 'axios';
 
 const API_BASE = import.meta.env.VITE_API_URL || `http://${window.location.hostname}:8000/api`;
+export const IS_MOCK = import.meta.env.VITE_MOCK === '1';
 
 const api = axios.create({
   baseURL: API_BASE,
@@ -8,6 +9,8 @@ const api = axios.create({
     'Content-Type': 'application/json',
   },
   withCredentials: true,
+  // VITE_MOCK=1 serves the whole v2 contract from memory, for demos and design checks.
+  ...(IS_MOCK ? { adapter: async (config) => (await import('./mock')).mockAdapter(config) } : {}),
 });
 
 // Token accessor — set by AuthContext
